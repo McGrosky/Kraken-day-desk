@@ -1,15 +1,14 @@
 """
-DAY DESK — High-density multi-agent Kraken short terminal
+DAY DESK — Live Kraken multi-agent short terminal
 Run with: streamlit run dashboard.py
 """
 
-import os
 import streamlit as st
 import ccxt
 import pandas as pd
 import plotly.graph_objects as go
 from dotenv import load_dotenv, set_key
-import random
+import os
 
 load_dotenv()
 
@@ -20,7 +19,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# Heavy neon terminal CSS
+# Neon terminal CSS
 st.markdown("""
 <style>
     .stApp {
@@ -30,7 +29,7 @@ st.markdown("""
     }
     h1 { 
         color: #00ff9f !important; 
-        text-shadow: 0 0 15px #00ff9f, 0 0 30px #00ff9f;
+        text-shadow: 0 0 15px #00ff9f;
         font-weight: 800;
         letter-spacing: 2px;
     }
@@ -41,10 +40,7 @@ st.markdown("""
         border-radius: 10px;
         padding: 14px;
         margin-bottom: 10px;
-        box-shadow: 0 0 10px rgba(0,255,159,0.1);
     }
-    .agent-card.yellow { border-left-color: #ffd700; }
-    .agent-card.red { border-left-color: #ff3366; }
     .metric-big {
         background: #161b22;
         border: 1px solid #30363d;
@@ -52,20 +48,38 @@ st.markdown("""
         padding: 16px;
         text-align: center;
     }
-    .status-on { color: #00ff9f; font-weight: bold; }
-    .status-off { color: #ff3366; }
 </style>
 """, unsafe_allow_html=True)
 
 st.title("🟢 DAY DESK")
-st.markdown("<p style='color:#58a6ff; margin-top:-15px;'>MULTI-AGENT SHORT TERMINAL · KRAKEN · PAPER</p>", unsafe_allow_html=True)
+st.markdown("<p style='color:#58a6ff; margin-top:-15px;'>LIVE KRAKEN SHORT TERMINAL · PAPER</p>", unsafe_allow_html=True)
 
-# Top metrics bar
+# Symbol selector
+symbol = st.text_input("Symbol", value=os.getenv("SYMBOL", "DOGE/USD"), key="symbol_input")
+
+# Connect to Kraken (public only)
+@st.cache_resource
+def get_kraken():
+    return ccxt.kraken({"enableRateLimit": True})
+
+exchange = get_kraken()
+
+# Live price + metrics
+try:
+    ticker = exchange.fetch_ticker(symbol)
+    price = ticker["last"]
+    change = ticker.get("percentage") or 0
+    high = ticker.get("high")
+    low = ticker.get("low")
+except Exception as e:
+    st.error(f"Could not fetch {symbol}: {e}")
+    price = change = high = low = 0
+
 m1, m2, m3, m4, m5 = st.columns(5)
-m1.markdown('<div class="metric-big"><div style="font-size:12px;color:#8b949e;">EQUITY</div><div style="font-size:22px;color:#00ff9f;">$10,000</div></div>', unsafe_allow_html=True)
-m2.markdown('<div class="metric-big"><div style="font-size:12px;color:#8b949e;">OPEN SHORTS</div><div style="font-size:22px;">0</div></div>', unsafe_allow_html=True)
-m3.markdown('<div class="metric-big"><div style="font-size:12px;color:#8b949e;">WIN RATE</div><div style="font-size:22px;color:#00ff9f;">76%</div></div>', unsafe_allow_html=True)
-m4.markdown('<div class="metric-big"><div style="font-size:12px;color:#8b949e;">TODAY PnL</div><div style="font-size:22px;">$0</div></div>', unsafe_allow_html=True)
+m1.markdown(f'<div class="metric-big"><div style="font-size:12px;color:#8b949e;">PRICE</div><div style="font-size:22px;color:#00ff9f;">${price:,.6f}</div></div>', unsafe_allow_html=True)
+m2.markdown(f'<div class="metric-big"><div style="font-size:12px;color:#8b949e;">24H CHANGE</div><div style="font-size:22px;color:{"#00ff9f" if change>=0 else "#ff3366"};">{change:+.2f}%</div></div>', unsafe_allow_html=True)
+m3.markdown(f'<div class="metric-big"><div style="font-size:12px;color:#8b949e;">HIGH</div><div style="font-size:22px;">${high:,.6f}</div></div>', unsafe_allow_html=True)
+m4.markdown(f'<div class="metric-big"><div style="font-size:12px;color:#8b949e;">LOW</div><div style="font-size:22px;">${low:,.6f}</div></div>', unsafe_allow_html=True)
 m5.markdown('<div class="metric-big"><div style="font-size:12px;color:#8b949e;">MODE</div><div style="font-size:22px;color:#58a6ff;">PAPER</div></div>', unsafe_allow_html=True)
 
 st.markdown("<br>", unsafe_allow_html=True)
@@ -73,50 +87,48 @@ st.markdown("<br>", unsafe_allow_html=True)
 # Agent grid
 st.markdown("### 🤖 AGENT GRID")
 agents = [
-    ("TAPE READER", "1m flow bias: SHORT", "🟢 LIVE", "green"),
-    ("FUNDING SCOUT", "Funding positive → short edge", "🟢 LIVE", "green"),
-    ("LIQ MAPPER", "Scanning clusters below", "🟡 SCAN", "yellow"),
-    ("WHALE WATCH", "Tracking large short wallets", "🟢 LIVE", "green"),
-    ("STOP GUARD", "Hard 0.7–1.5% stops armed", "🟢 LIVE", "green"),
-    ("POSITION SIZER", "Risk capped 0.5–1%", "🟢 LIVE", "green"),
-    ("FLOW FILTER", "Only trade with winning side", "🟢 LIVE", "green"),
-    ("EXIT ENGINE", "Scale out on green closes", "🟢 LIVE", "green"),
+    ("TAPE READER", "1m flow bias: SHORT", "🟢 LIVE"),
+    ("FUNDING SCOUT", "Funding positive → short edge", "🟢 LIVE"),
+    ("LIQ MAPPER", "Scanning clusters below", "🟡 SCAN"),
+    ("WHALE WATCH", "Tracking large short wallets", "🟢 LIVE"),
+    ("STOP GUARD", "Hard 0.7–1.5% stops armed", "🟢 LIVE"),
+    ("POSITION SIZER", "Risk capped 0.5–1%", "🟢 LIVE"),
+    ("FLOW FILTER", "Only trade with winning side", "🟢 LIVE"),
+    ("EXIT ENGINE", "Scale out on green closes", "🟢 LIVE"),
 ]
-
 cols = st.columns(4)
-for i, (name, status, state, color) in enumerate(agents):
+for i, (name, status, state) in enumerate(agents):
     with cols[i % 4]:
         st.markdown(f'''
-        <div class="agent-card {color}">
+        <div class="agent-card">
             <div style="font-weight:bold; color:#00ff9f;">{name}</div>
-            <div style="font-size:13px; color:#c9d1d9;">{status}</div>
-            <div class="status-on" style="margin-top:6px;">{state}</div>
+            <div style="font-size:13px;">{status}</div>
+            <div style="color:#00ff9f; margin-top:6px;">{state}</div>
         </div>
         ''', unsafe_allow_html=True)
 
-st.markdown("---")
+# Live chart
+st.markdown("### 📉 LIVE CHART")
+try:
+    ohlcv = exchange.fetch_ohlcv(symbol, "5m", limit=100)
+    df = pd.DataFrame(ohlcv, columns=["time", "open", "high", "low", "close", "volume"])
+    df["time"] = pd.to_datetime(df["time"], unit="ms")
+    fig = go.Figure(data=[go.Candlestick(
+        x=df["time"], open=df["open"], high=df["high"], low=df["low"], close=df["close"],
+        increasing_line_color="#00ff9f", decreasing_line_color="#ff3366"
+    )])
+    fig.update_layout(
+        height=480,
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        font_color="#c9d1d9",
+        xaxis_rangeslider_visible=False
+    )
+    st.plotly_chart(fig, use_container_width=True)
+except Exception as e:
+    st.warning(f"Chart error: {e}")
 
-# Chart + controls side by side
-left, right = st.columns([3, 1])
+st.caption("Bot is running locally in paper mode. This dashboard is the live visual desk.")
 
-with left:
-    st.markdown("### 📉 LIVE CHART")
-    # Placeholder chart (real one loads if exchange works)
-    st.info("Connect and run bot for live chart data. Chart will appear here.")
-
-with right:
-    st.markdown("### ⚙️ CONTROLS")
-    symbol = st.text_input("Symbol", value="DOGE/USD")
-    short_bias = st.toggle("SHORT BIAS", value=True)
-    if st.button("💾 LOCK SETTINGS", use_container_width=True):
-        set_key(".env", "SYMBOL", symbol)
-        set_key(".env", "SHORT_BIAS", "true" if short_bias else "false")
-        set_key(".env", "EXCHANGE", "kraken")
-        set_key(".env", "DRY_RUN", "true")
-        st.success("Locked")
-
-st.markdown("---")
-st.caption("Run `python bot.py` in a second window. This is the visual command center. Paper mode only until you change it.")
-
-if st.button("🔄 REFRESH DESK"):
+if st.button("🔄 REFRESH"):
     st.rerun()
